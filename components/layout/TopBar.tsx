@@ -6,6 +6,7 @@ import { LanguageMenu } from "@/components/ui/LanguageMenu";
 import { NOW_PLAYING_EVENT, isAnyAudioPlaying, type NowPlayingDetail } from "@/lib/audio/now-playing";
 
 export function TopBar() {
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -39,7 +40,10 @@ export function TopBar() {
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        toggleRef.current?.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -72,6 +76,7 @@ export function TopBar() {
           </span>
 
           <button
+            ref={toggleRef}
             className="menu-toggle"
             type="button"
             aria-label="Menu"

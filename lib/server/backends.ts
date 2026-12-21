@@ -85,6 +85,15 @@ async function isHealthy(backend: Backend, timeoutMs: number): Promise<boolean> 
   }
 }
 
+// Warm both candidates concurrently, including a rotating Edge Config bridge.
+export async function warmDownloaders(): Promise<void> {
+  const remote = remoteBackend();
+  await Promise.all([
+    homeBackend().then((home) => home && isHealthy(home, HOME_HEALTH_TIMEOUT_MS)),
+    remote && isHealthy(remote, REMOTE_HEALTH_TIMEOUT_MS),
+  ]);
+}
+
 // Picks the backend a new job should start on: home if it's reachable right
 // now, else remote. Health-check timeouts keep this from stalling the
 // POST /api/youtube request when the Mac is off or the tunnel is down.

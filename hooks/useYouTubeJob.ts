@@ -1,5 +1,7 @@
 "use client";
 
+import { readDownloadStatus } from "@/lib/download-status";
+
 import { useCallback, useEffect, useState } from "react";
 import type { YtJobPublic } from "@/types/analysis";
 import { useI18n } from "@/lib/i18n";
@@ -30,13 +32,12 @@ export function useYouTubeJob() {
   useEffect(() => {
     if (!activeJobId) return;
     let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
     const tick = async () => {
       let job: YtJobPublic;
       try {
-        const statusResponse = await fetch(`/api/youtube/${activeJobId}`);
-        if (!statusResponse.ok) throw new Error();
-        job = await statusResponse.json();
+        job = await readDownloadStatus(activeJobId, () => cancelled);
       } catch {
         if (!cancelled) setState({ phase: "error", message: t("ytDownloader.lostTrack") });
         return;
@@ -48,15 +49,15 @@ export function useYouTubeJob() {
         // job.error is a server-originated message (e.g. from yt-dlp) and is not translated.
         setState({ phase: "error", message: job.error || t("ytDownloader.downloadFailedFallback") });
       } else {
+        timer = setTimeout(tick, POLL_MS);
         setState({ phase: "working", jobId: activeJobId, status: job.status, progress: job.progress, title: job.title });
       }
     };
 
     void tick();
-    const timer = setInterval(tick, POLL_MS);
     return () => {
       cancelled = true;
-      clearInterval(timer);
+      clearTimeout(timer);
     };
   }, [activeJobId, t]);
 

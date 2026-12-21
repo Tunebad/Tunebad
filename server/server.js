@@ -226,6 +226,13 @@ async function startJob(sanitizedUrl, quality, format, trimSilence, searchQuery,
   child.on("close", async (code) => {
     job.child = undefined;
     if (code === 0) {
+      // yt-dlp can exit successfully when a filter skipped the only item.
+      const output = await fsp.stat(path.join(workdir, `media.${format}`)).catch(() => null);
+      if (!output?.isFile() || !output.size) {
+        job.error = "No file was created. Check that the link is available and its duration is known and under 90 minutes.";
+        job.status = "error";
+        return;
+      }
       try {
         job.title = (await fsp.readFile(path.join(workdir, "title.txt"), "utf8")).trim().split("\n")[0] || null;
       } catch {

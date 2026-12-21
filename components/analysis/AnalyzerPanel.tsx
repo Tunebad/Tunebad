@@ -91,6 +91,12 @@ export function AnalyzerPanel() {
     clearResults,
   } = useAnalyzer(onResult);
 
+  const resetAnalysis = () => {
+    pendingLinkMeta.current = null;
+    clearResults();
+  };
+  const canClear = Boolean(results.length || analyzingNames.length || failedNames.length || oversizedNames.length);
+
   // Files handed off from the converter ("Analyze this track"). Only claim
   // them when they're addressed here — every panel is mounted at once, so an
   // unguarded read would swallow a file meant for the cutter/remix/loudness.
@@ -114,7 +120,7 @@ export function AnalyzerPanel() {
           <button className="secondary-button" type="button" onClick={() => showView("history")}>
             {t("analysis.history")}
           </button>
-          <button className="text-button danger-pill" type="button" onClick={clearResults}>
+          <button className="text-button danger-pill" type="button" disabled={!canClear} onClick={resetAnalysis}>
             {t("analysis.clear")}
           </button>
         </div>
@@ -132,7 +138,7 @@ export function AnalyzerPanel() {
       {current !== null ? (
         <>
           <WaveformPreview bars={waveformBars} previewUrl={previewUrl} duration={previewDuration} />
-          <FileMetaPill result={current} onRemove={clearResults} />
+          <FileMetaPill result={current} onRemove={resetAnalysis} />
           <AnalysisSummary result={current} />
           {/* The analyzed track is already decoded and in hand — offer the
               obvious next steps instead of making the user re-pick the file
@@ -175,13 +181,12 @@ export function AnalyzerPanel() {
           <button
             className="text-button"
             type="button"
-            onClick={() => {
-              if (results.length) exportResultsCsv(results);
-            }}
+            disabled={!results.length}
+            onClick={() => exportResultsCsv(results)}
           >
             {t("analysis.exportCsv")}
           </button>
-          <button className="text-button" type="button" onClick={clearResults}>
+          <button className="text-button" type="button" disabled={!canClear} onClick={resetAnalysis}>
             {t("analysis.clearResults")}
           </button>
         </div>

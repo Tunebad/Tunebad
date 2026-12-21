@@ -25,20 +25,23 @@ export type OutputFormat = "mp3" | "wav" | "m4a" | "opus" | "mp4";
 export function FormatPicker({
   value,
   onChange,
+  disabled,
   formats = FORMATS,
 }: {
   value: OutputFormat;
   onChange: (format: OutputFormat) => void;
+  disabled?: boolean;
   formats?: readonly { value: OutputFormat; label: string; hintKey: DictKey }[];
 }) {
   const { t } = useI18n();
   return (
-    <fieldset className="quality-field">
+    <fieldset className="quality-field" disabled={disabled}>
       <legend>{t("converter.formatLegend")}</legend>
       <div className="quality-options format-options">
         {formats.map((format) => (
           <button
             key={format.value}
+            aria-pressed={value === format.value}
             className={`quality-button${value === format.value ? " active" : ""}`}
             type="button"
             onClick={() => onChange(format.value)}
@@ -52,15 +55,16 @@ export function FormatPicker({
   );
 }
 
-export function QualityPicker({ value, onChange }: { value: Quality; onChange: (quality: Quality) => void }) {
+export function QualityPicker({ value, onChange, disabled }: { disabled?: boolean; value: Quality; onChange: (quality: Quality) => void }) {
   const { t } = useI18n();
   return (
-    <fieldset className="quality-field">
+    <fieldset className="quality-field" disabled={disabled}>
       <legend>{t("converter.qualityLegend")}</legend>
       <div className="quality-options">
         {QUALITIES.map((quality) => (
           <button
             key={quality}
+            aria-pressed={value === quality}
             className={`quality-button${value === quality ? " active" : ""}`}
             type="button"
             onClick={() => onChange(quality)}
@@ -74,15 +78,16 @@ export function QualityPicker({ value, onChange }: { value: Quality; onChange: (
   );
 }
 
-export function ResolutionPicker({ value, onChange }: { value: Resolution; onChange: (resolution: Resolution) => void }) {
+export function ResolutionPicker({ value, onChange, disabled }: { disabled?: boolean; value: Resolution; onChange: (resolution: Resolution) => void }) {
   const { t } = useI18n();
   return (
-    <fieldset className="quality-field">
+    <fieldset className="quality-field" disabled={disabled}>
       <legend>{t("converter.resolutionLegend")}</legend>
       <div className="quality-options resolution-options">
         {RESOLUTIONS.map((resolution) => (
           <button
             key={resolution}
+            aria-pressed={value === resolution}
             className={`quality-button${value === resolution ? " active" : ""}`}
             type="button"
             onClick={() => onChange(resolution)}

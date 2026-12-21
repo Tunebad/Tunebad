@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { access, constants, mkdir, readFile } from "node:fs/promises";
+import { access, constants, mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import ffmpegPath from "ffmpeg-static";
@@ -48,8 +48,8 @@ export async function resolveYtdlp(): Promise<string> {
   throw new SetupError("YTDLP_MISSING");
 }
 
-export function resolveFfmpeg(): string {
-  if (!ffmpegPath) throw new SetupError("FFMPEG_MISSING");
+export async function resolveFfmpeg(): Promise<string> {
+  if (!ffmpegPath || !(await isExecutable(ffmpegPath))) throw new SetupError("FFMPEG_MISSING");
   return ffmpegPath;
 }
 
@@ -77,7 +77,7 @@ export async function startYouTubeJob(
 ): Promise<YtJob> {
   void sweepJobs();
   const ytdlpPath = await resolveYtdlp();
-  const ffmpeg = resolveFfmpeg();
+  const ffmpeg = await resolveFfmpeg();
 
   const id = randomUUID();
   const workdir = path.join(YT_BASE_DIR, id);
@@ -177,6 +177,13 @@ export async function startYouTubeJob(
   child.on("close", async (code) => {
     job.child = undefined;
     if (code === 0) {
+      // yt-dlp can exit successfully when a filter skipped the only item.
+      const output = await stat(path.join(workdir, `media.${format}`)).catch(() => null);
+      if (!output?.isFile() || !output.size) {
+        job.error = "No file was created. Check that the link is available and its duration is known and under 90 minutes.";
+        job.status = "error";
+        return;
+      }
       try {
         job.title = (await readFile(path.join(workdir, "title.txt"), "utf8")).trim().split("\n")[0] || null;
       } catch {

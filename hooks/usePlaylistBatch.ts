@@ -1,5 +1,7 @@
 "use client";
 
+import { readDownloadStatus } from "@/lib/download-status";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { YtJobPublic } from "@/types/analysis";
 import { useI18n } from "@/lib/i18n";
@@ -67,11 +69,9 @@ export function usePlaylistBatch(items: PlaylistItem[], { format, quality }: Bat
           }
           let job: YtJobPublic;
           try {
-            const response = await fetch(`/api/youtube/${jobId}`);
-            if (!response.ok) throw new Error();
-            job = await response.json();
+            job = await readDownloadStatus(jobId, () => cancelledRef.current);
           } catch {
-            updateRow(id, { phase: "error", error: t("ytDownloader.lostTrack") });
+            if (!cancelledRef.current) updateRow(id, { phase: "error", error: t("ytDownloader.lostTrack") });
             resolve();
             return;
           }

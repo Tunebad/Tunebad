@@ -24,7 +24,7 @@ const en = {
 
   // Analyzer panel
   "analysis.title": "File Analysis Tool",
-  "analysis.subtitle": "Upload an audio file to view waveform and analyze key musical data.",
+  "analysis.subtitle": "See the waveform, key and BPM.",
   "analysis.history": "History",
   "analysis.sendTo": "Send to",
   "analysis.clear": "Clear",
@@ -131,8 +131,8 @@ const en = {
   "converter.formatHintSampleExact": "sample-exact",
   "converter.formatHintVideo": "Video file",
   "converter.formatHintM4a": "small, high quality",
-  "converter.formatHintOpus": "original stream, true best",
-  "converter.sourceQualityNote": "Honest quality: streaming sources are about 128 to 160 kbps. A 320 kbps MP3 adds headroom, not detail. OPUS keeps the original stream untouched.",
+  "converter.formatHintOpus": "efficient audio",
+  "converter.sourceQualityNote": "Higher bitrates can reduce compression loss. They can’t restore detail missing from the source.",
   "converter.sectionToggle": "Download only a section",
   "converter.sectionFrom": "From (m:ss)",
   "converter.sectionTo": "To (m:ss)",
@@ -160,7 +160,7 @@ const en = {
   "ytDownloader.title": "Paste a Link",
   "ytDownloader.subtitle": "Works with YouTube, SoundCloud, TikTok, Instagram, X, Bandcamp, Vimeo, Mixcloud, Audiomack, and Spotify. For personal use only. The first conversion can take a minute to wake up.",
   "ytDownloader.trackUrl": "Track URL",
-  "ytDownloader.urlPlaceholder": "Paste a YouTube or SoundCloud link...",
+  "ytDownloader.urlPlaceholder": "Paste a track or playlist link",
   "ytDownloader.autoAnalyze": "Auto-analyze after download",
   "ytDownloader.linkErrorTitle": "Check the link",
   "ytDownloader.linkError": "Paste a YouTube, SoundCloud, TikTok, Instagram, X, Bandcamp, Vimeo, Mixcloud, or Audiomack link.",
@@ -437,7 +437,7 @@ const en = {
 
   // Analyze from link
   "analysis.linkLabel": "Or search a song / paste a link",
-  "analysis.linkPlaceholder": "Song name, or a YouTube, Spotify, or SoundCloud link",
+  "analysis.linkPlaceholder": "Song title or link",
   "analysis.linkButton": "Get key & BPM",
   "analysis.linkLooking": "Looking it up...",
   "analysis.linkFetching": "Fetching preview...",

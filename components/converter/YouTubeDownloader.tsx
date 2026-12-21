@@ -61,10 +61,8 @@ export function YouTubeDownloader() {
     const shared = new URLSearchParams(window.location.search).get("url");
     if (shared && validateMediaUrl(shared)) setUrl(shared);
   }, []);
-  // A single `quality` field is shared by both pickers — kbps values while
-  // format is mp3/wav, resolution values while format is mp4 — so it's always
-  // valid for whatever format is currently selected (see onFormatChange).
-  const [quality, setQuality] = useState<string>(DEFAULT_AUDIO_QUALITY);
+  const [bitrate, setBitrate] = useState<Quality>(DEFAULT_AUDIO_QUALITY);
+  const [resolution, setResolution] = useState<Resolution>(DEFAULT_VIDEO_RESOLUTION);
   const [format, setFormat] = useState<OutputFormat>("mp3");
   const [trimSilence, setTrimSilence] = useState(true);
   const [autoAnalyze, setAutoAnalyze] = useState(true);
@@ -72,6 +70,8 @@ export function YouTubeDownloader() {
   const [sectionFrom, setSectionFrom] = useState("");
   const [sectionTo, setSectionTo] = useState("");
   const [inputError, setInputError] = useState<string | null>(null);
+  const handoff = useRef<AbortController | null>(null);
+  const [handoffFailed, setHandoffFailed] = useState(false);
   const [handingOff, setHandingOff] = useState(false);
   const [autoAnalyzedName, setAutoAnalyzedName] = useState<string | null>(null);
   const autoAnalyzedJobRef = useRef<string | null>(null);
@@ -93,13 +93,16 @@ export function YouTubeDownloader() {
   const hasPlaylistParam = /[?&]list=/.test(url);
   const spotify = validateSpotifyUrl(url);
   const isSpotify = Boolean(spotify);
-  // Spotify batches are audio-only — if the shared `quality` state currently
-  // holds a video resolution (mp4 was selected before pasting a Spotify
-  // link), fall back to the default audio bitrate for the picker + submit.
-  const spotifyQuality: Quality =
-    quality === "320" || quality === "256" || quality === "192" || quality === "128"
-      ? (quality as Quality)
-      : DEFAULT_AUDIO_QUALITY;
+  const quality = isVideo ? resolution : bitrate;
+  const locked = busy || playlistLoading;
+  const invalidateResult = () => {
+    handoff.current?.abort();
+    setHandingOff(false);
+    setHandoffFailed(false);
+    reset();
+    setInputError(null);
+    setAutoAnalyzedName(null);
+  };
 
   useEffect(() => {
     // Any URL edit invalidates a previously enumerated playlist / toggle.
@@ -109,17 +112,10 @@ export function YouTubeDownloader() {
     setPlaylistError(null);
   }, [url]);
 
-  const onFormatChange = (nextFormat: OutputFormat) => {
-    setFormat(nextFormat);
-    if (nextFormat === "mp4") {
-      setQuality(DEFAULT_VIDEO_RESOLUTION);
-    } else {
-      setQuality(DEFAULT_AUDIO_QUALITY);
-    }
-  };
-
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (locked) return;
+    invalidateResult();
 
     if (isSpotify) {
       setInputError(null);
@@ -150,7 +146,7 @@ export function YouTubeDownloader() {
             }),
           );
           setPlaylistItems(spotifyItems);
-          setPlaylistBatchConfig({ format: batchFormat, quality: spotifyQuality });
+          setPlaylistBatchConfig({ format: batchFormat, quality: bitrate });
         } catch {
           setPlaylistError(t("ytDownloader.couldNotReachServer"));
         } finally {
@@ -202,7 +198,7 @@ export function YouTubeDownloader() {
     // Optional "only a section" trim: parse m:ss (or plain seconds), require
     // end after start. Values become integers here; the server re-validates.
     let section: { start: number; end: number } | null = null;
-    if (sectionOn) {
+    if (sectionOn && !isVideo) {
       const from = parseTimestamp(sectionFrom);
       const to = parseTimestamp(sectionTo);
       if (from == null || to == null || to <= from || to > 5400) {
@@ -218,40 +214,28 @@ export function YouTubeDownloader() {
     void start(validated.url, quality, format, trimSilence, section);
   };
 
-  const analyzeDownloaded = async (jobId: string, title: string | null) => {
-    setHandingOff(true);
-    try {
-      const response = await fetch(`/api/youtube/${jobId}/file`);
-      if (!response.ok) throw new Error(t("ytDownloader.couldNotFetchAudio"));
-      const blob = await response.blob();
-      const type = blob.type || AUDIO_MIME_BY_FORMAT[format] || "audio/mpeg";
-      const ext = format === "mp4" ? "mp4" : format;
-      const name = `${title || "tunebad-download"}.${ext}`;
-      const file = new File([blob], name, { type });
-      requestAnalysis([file], { switchView: false });
-      return name;
-    } catch (error) {
-      console.error(error);
-      return null;
-    } finally {
-      setHandingOff(false);
-    }
-  };
+  useEffect(() => () => handoff.current?.abort(), []);
 
-  const manualAnalyze = async (jobId: string, title: string | null) => {
+  const analyzeDownloaded = async (jobId: string, title: string | null, switchView = false) => {
+    handoff.current?.abort();
+    const controller = new AbortController();
+    handoff.current = controller;
     setHandingOff(true);
+    setHandoffFailed(false);
     try {
-      const response = await fetch(`/api/youtube/${jobId}/file`);
-      if (!response.ok) throw new Error(t("ytDownloader.couldNotFetchAudio"));
+      const response = await fetch(`/api/youtube/${jobId}/file`, { signal: controller.signal });
+      if (!response.ok) throw new Error("Audio unavailable");
       const blob = await response.blob();
-      const type = blob.type || AUDIO_MIME_BY_FORMAT[format] || "audio/mpeg";
-      const ext = format === "mp4" ? "mp4" : format;
-      const file = new File([blob], `${title || "tunebad-download"}.${ext}`, { type });
-      requestAnalysis([file]);
-    } catch (error) {
-      console.error(error);
+      if (controller.signal.aborted) return;
+      if (!blob.size || /^(text\/|application\/json)/i.test(blob.type)) throw new Error("Invalid audio");
+      const type = AUDIO_MIME_BY_FORMAT[format] || blob.type;
+      const name = `${title || "tunebad-download"}.${format}`;
+      requestAnalysis([new File([blob], name, { type })], { switchView });
+      if (!switchView) setAutoAnalyzedName(name);
+    } catch {
+      if (!controller.signal.aborted) setHandoffFailed(true);
     } finally {
-      setHandingOff(false);
+      if (!controller.signal.aborted) setHandingOff(false);
     }
   };
 
@@ -261,9 +245,7 @@ export function YouTubeDownloader() {
     if (!autoAnalyze) return;
     if (autoAnalyzedJobRef.current === state.jobId) return;
     autoAnalyzedJobRef.current = state.jobId;
-    void analyzeDownloaded(state.jobId, state.title).then((name) => {
-      if (name) setAutoAnalyzedName(name);
-    });
+    void analyzeDownloaded(state.jobId, state.title);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, autoAnalyze]);
 
@@ -299,37 +281,40 @@ export function YouTubeDownloader() {
             placeholder={t("ytDownloader.urlPlaceholder")}
             value={url}
             onChange={(event) => {
+              invalidateResult();
               setUrl(event.target.value);
-              setInputError(null);
             }}
-            disabled={busy}
+            disabled={locked}
           />
         </label>
         {hasPlaylistParam && !isSpotify ? (
-          <CheckRow checked={playlistMode} onChange={setPlaylistMode} disabled={busy || playlistLoading}>
+          <CheckRow checked={playlistMode} onChange={(next) => { invalidateResult(); setPlaylistMode(next); }} disabled={busy || playlistLoading}>
             {t("ytDownloader.playlistConvertAll")}
           </CheckRow>
         ) : null}
-        {isSpotify ? null : <FormatPicker value={format} onChange={onFormatChange} formats={LINK_FORMATS} />}
-        {isSpotify ? (
-          <QualityPicker value={spotifyQuality} onChange={setQuality} />
-        ) : isVideo ? (
-          <ResolutionPicker value={quality as Resolution} onChange={setQuality} />
-        ) : format === "mp3" ? (
-          <QualityPicker value={quality as Quality} onChange={setQuality} />
+        <FormatPicker
+          disabled={locked}
+          value={isSpotify && isVideo ? "mp3" : format}
+          onChange={(next) => { invalidateResult(); setFormat(next); }}
+          formats={isSpotify ? LINK_FORMATS.filter((option) => option.value !== "mp4") : LINK_FORMATS}
+        />
+        {isVideo && !isSpotify ? (
+          <ResolutionPicker disabled={locked} value={resolution} onChange={(next) => { invalidateResult(); setResolution(next); }} />
+        ) : format === "mp3" || (isSpotify && isVideo) ? (
+          <QualityPicker disabled={locked} value={bitrate} onChange={(next) => { invalidateResult(); setBitrate(next); }} />
         ) : null}
         {/* Honesty over marketing: competitors sell "320kbps" upscaled from
             ~128-160kbps streams; we say what the numbers really mean. */}
         {!isSpotify && !isVideo ? <p className="source-quality-note">{t("converter.sourceQualityNote")}</p> : null}
         {isSpotify ? null : isVideo || playlistMode ? null : (
           <>
-            <CheckRow checked={trimSilence} onChange={setTrimSilence} disabled={busy}>
+            <CheckRow checked={trimSilence} onChange={(next) => { invalidateResult(); setTrimSilence(next); }} disabled={locked}>
               {t("converter.autoTrim")}
             </CheckRow>
-            <CheckRow checked={autoAnalyze} onChange={setAutoAnalyze} disabled={busy}>
+            <CheckRow checked={autoAnalyze} onChange={setAutoAnalyze} disabled={locked}>
               {t("ytDownloader.autoAnalyze")}
             </CheckRow>
-            <CheckRow checked={sectionOn} onChange={setSectionOn} disabled={busy}>
+            <CheckRow checked={sectionOn} onChange={(next) => { invalidateResult(); setSectionOn(next); }} disabled={locked}>
               {t("converter.sectionToggle")}
             </CheckRow>
             {sectionOn ? (
@@ -341,8 +326,8 @@ export function YouTubeDownloader() {
                   aria-label={t("converter.sectionFrom")}
                   placeholder={t("converter.sectionFrom")}
                   value={sectionFrom}
-                  onChange={(event) => setSectionFrom(event.target.value)}
-                  disabled={busy}
+                  onChange={(event) => { invalidateResult(); setSectionFrom(event.target.value); }}
+                  disabled={locked}
                 />
                 <input
                   type="text"
@@ -351,8 +336,8 @@ export function YouTubeDownloader() {
                   aria-label={t("converter.sectionTo")}
                   placeholder={t("converter.sectionTo")}
                   value={sectionTo}
-                  onChange={(event) => setSectionTo(event.target.value)}
-                  disabled={busy}
+                  onChange={(event) => { invalidateResult(); setSectionTo(event.target.value); }}
+                  disabled={locked}
                 />
               </div>
             ) : null}
@@ -431,16 +416,17 @@ export function YouTubeDownloader() {
                   className="text-button"
                   type="button"
                   disabled={handingOff}
-                  onClick={() => void manualAnalyze(state.jobId, state.title)}
+                  onClick={() => void analyzeDownloaded(state.jobId, state.title, true)}
                 >
                   {handingOff ? t("ytDownloader.analyzing") : t("ytDownloader.analyzeTrack")}
                 </button>
               )}
-              <button className="text-button" type="button" onClick={reset}>
+              <button className="text-button" type="button" onClick={invalidateResult}>
                 {t("ytDownloader.newDownload")}
               </button>
             </span>
           </span>
+          {handoffFailed ? <span role="alert">{t("ytDownloader.couldNotFetchAudio")}</span> : null}
           {isVideo ? null : analysisPending ? <span className="autoflow-chip">{t("ytDownloader.analyzing")}</span> : null}
           {!isVideo && analysisReady && lastAnalysis ? (
             <span className="autoflow-chip">

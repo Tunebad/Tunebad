@@ -166,9 +166,16 @@ export function useAnalyzer(onResult?: (result: AnalysisResult) => void) {
     [getWorker],
   );
 
+  // Ignore late completions after Clear, including the rest of a queued batch.
+  const generation = useRef(0);
   const analyzeFiles = useCallback(
     async (files: File[]) => {
       const isAudioLike = (file: File) => file.type.startsWith("audio/") || /\.(mp3|wav|m4a|ogg|flac)$/i.test(file.name);
+      const run = generation.current;
+      const unsupported = files.filter((file) => !isAudioLike(file));
+      if (unsupported.length) {
+        setFailedNames((names) => [...new Set([...unsupported.map((file) => file.name), ...names])]);
+      }
       const oversized = files.filter((file) => isAudioLike(file) && file.size > MAX_FILE_BYTES);
       if (oversized.length) {
         setOversizedNames((names) => [...oversized.map((file) => file.name), ...names]);
@@ -185,10 +192,12 @@ export function useAnalyzer(onResult?: (result: AnalysisResult) => void) {
         setStage("decoding");
         try {
           const { buffer, arrayBuffer } = await decodeAudioFileCached(file);
+          if (generation.current !== run) return;
           setStage("resampling");
           const bars = computeWaveformBars(buffer);
           const mono = monoSamples(buffer);
           const analysisInput = await resampleMono(mono, buffer.sampleRate, ANALYSIS_SAMPLE_RATE);
+          if (generation.current !== run) return;
           setStage("analyzing");
           // Tempo gets the ORIGINAL-rate audio; key gets the 16k resample.
           // Percival's frame/hop defaults are specified at 44.1k, so running it
@@ -201,6 +210,7 @@ export function useAnalyzer(onResult?: (result: AnalysisResult) => void) {
             sampleRate: buffer.sampleRate,
           });
 
+          if (generation.current !== run) return;
           const result: AnalysisResult = {
             name: file.name,
             duration: buffer.duration,
@@ -231,14 +241,17 @@ export function useAnalyzer(onResult?: (result: AnalysisResult) => void) {
           setPreviewUrl(previewUrlRef.current);
           onResultRef.current?.(result);
         } catch (error) {
+          if (generation.current !== run) return;
           console.error(`Could not analyze ${file.name}`, error);
           setFailedNames((names) => [file.name, ...names]);
         } finally {
-          setAnalyzingNames((names) => names.filter((name) => name !== file.name));
-          setAnalyzingStages((stages) => {
-            const { [file.name]: _done, ...rest } = stages;
-            return rest;
-          });
+          if (generation.current === run) {
+            setAnalyzingNames((names) => names.filter((name) => name !== file.name));
+            setAnalyzingStages((stages) => {
+              const { [file.name]: _done, ...rest } = stages;
+              return rest;
+            });
+          }
         }
       }
     },
@@ -246,6 +259,8 @@ export function useAnalyzer(onResult?: (result: AnalysisResult) => void) {
   );
 
   const clearResults = useCallback(() => {
+    generation.current++;
+    setAnalyzingNames([]);
     clearDecodeCache();
     setResults([]);
     setAnalyzingStages({});

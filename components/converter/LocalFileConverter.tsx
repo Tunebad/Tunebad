@@ -23,6 +23,7 @@ export function LocalFileConverter() {
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (working) return;
     if (!file) {
       setStatus({ title: t("localConverter.needFileTitle"), message: t("localConverter.needFileMessage"), tone: "warning" });
       return;
@@ -81,10 +82,10 @@ export function LocalFileConverter() {
 
       <form className="converter-form" onSubmit={(event) => void onSubmit(event)}>
         <span className="field-label">{t("converter.audioFile")}</span>
-        <FilePicker file={file} onFile={setFile} accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" disabled={working} />
-        <FormatPicker value={format} onChange={setFormat} />
-        {format === "mp3" ? <QualityPicker value={quality} onChange={setQuality} /> : null}
-        <CheckRow checked={trimSilence} onChange={setTrimSilence} disabled={working}>
+        <FilePicker file={file} onFile={(next) => { setStatus(null); setFile(next); }} accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac" disabled={working} />
+        <FormatPicker disabled={working} value={format} onChange={(next) => { setStatus(null); setFormat(next); }} />
+        {format === "mp3" ? <QualityPicker disabled={working} value={quality} onChange={(next) => { setStatus(null); setQuality(next); }} /> : null}
+        <CheckRow checked={trimSilence} onChange={(next) => { setStatus(null); setTrimSilence(next); }} disabled={working}>
           {t("converter.autoTrim")}
         </CheckRow>
         <button className="convert-button" type="submit" disabled={working || !file}>

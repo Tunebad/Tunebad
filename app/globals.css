@@ -372,6 +372,10 @@ input[type="number"] {
   scrollbar-width: none;
 }
 
+.top-actions .ghost-button:focus-visible {
+  outline-offset: -3px;
+}
+
 .top-actions::-webkit-scrollbar {
   display: none;
 }
@@ -506,10 +510,15 @@ input[type="number"] {
 }
 
 .mobile-nav {
+  max-height: calc(100dvh - 66px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   border-top: 1px solid var(--line);
 }
+
+.mobile-nav > * { flex-shrink: 0; }
 
 .mobile-nav .ghost-button {
   width: 100%;
@@ -524,7 +533,7 @@ input[type="number"] {
   border-radius: 0;
 }
 
-@media (min-width: 1020px) {
+@media (min-width: 1200px) {
   .top-actions {
     display: flex;
   }
@@ -535,10 +544,10 @@ input[type="number"] {
   }
 }
 
-/* Between the hamburger cutoff and full width, the eight desktop tabs plus
+/* Between the hamburger cutoff and full width, the desktop tabs plus
    the logo don't fit at full size — squeeze the tabs, then drop the wordmark
    (the vinyl mark alone still carries the brand). */
-@media (min-width: 1020px) and (max-width: 1439px) {
+@media (min-width: 1200px) and (max-width: 1599px) {
   .topbar-inner {
     gap: 12px;
   }
@@ -553,7 +562,7 @@ input[type="number"] {
   }
 }
 
-@media (min-width: 1020px) and (max-width: 1279px) {
+@media (min-width: 1200px) and (max-width: 1359px) {
   .brand-wordmark {
     display: none;
   }
@@ -639,13 +648,13 @@ main {
   transition: opacity 120ms ease, transform 120ms ease;
 }
 
-.primary-button:hover,
-.convert-button:hover {
+.primary-button:hover:not(:disabled),
+.convert-button:hover:not(:disabled) {
   opacity: 0.82;
 }
 
-.primary-button:active,
-.convert-button:active {
+.primary-button:active:not(:disabled),
+.convert-button:active:not(:disabled) {
   transform: scale(0.97);
 }
 
@@ -671,15 +680,15 @@ main {
   transition: background 120ms ease, transform 120ms ease;
 }
 
-.secondary-button:hover,
-.text-button:hover,
-.copy-button:hover {
+.secondary-button:hover:not(:disabled),
+.text-button:hover:not(:disabled),
+.copy-button:hover:not(:disabled) {
   background: var(--hover);
 }
 
-.secondary-button:active,
-.text-button:active,
-.copy-button:active {
+.secondary-button:active:not(:disabled),
+.text-button:active:not(:disabled),
+.copy-button:active:not(:disabled) {
   transform: scale(0.97);
 }
 
@@ -2018,11 +2027,11 @@ tbody tr:last-child td {
   transition: background 120ms ease, transform 120ms ease;
 }
 
-.quality-button:hover {
+.quality-button:hover:not(:disabled) {
   background: var(--hover);
 }
 
-.quality-button:active {
+.quality-button:active:not(:disabled) {
   transform: scale(0.97);
 }
 
@@ -3507,8 +3516,39 @@ tbody tr:last-child td {
     min-height: 44px;
   }
 
-  .converter-form {
+  .converter-card .converter-form {
+    padding: 4px 0 0;
+  }
+
+  .converter-card .status-box {
+    margin-inline: 0;
+  }
+
+  .link-analyze-row button {
+    width: 100%;
+  }
+
+  .analyzer-panel .results-heading {
+    padding-inline: 0;
+  }
+
+  .analyzer-panel .results-heading .inline-actions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .analyzer-panel .results-heading button {
+    flex: 1 1 auto;
+    padding: 8px;
+  }
+
+  .analyzer-panel .link-analyze {
+    margin-inline: 16px;
     padding: 16px;
+  }
+
+  .analyzer-panel .drop-zone {
+    padding: 20px 16px;
   }
 }
 
@@ -5057,7 +5097,7 @@ tbody tr:last-child td {
   padding: 8px 10px;
   border-radius: 6px;
 }
-.studio-clip-popover .text-button:active {
+.studio-clip-popover .text-button:active:not(:disabled) {
   background: var(--hover);
 }
 
@@ -5304,4 +5344,23 @@ tbody tr:last-child td {
   color: var(--muted);
   font-size: 14px;
   line-height: 1.6;
+}
+
+/* Keep format hints legible when labels wrap in a narrow card. */
+.converter-card .format-options .quality-button {
+  height: auto;
+  min-height: 58px;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.converter-card .format-options .quality-button span { line-height: 1.2; }
+.converter-card .format-options > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+.converter-card input[type="url"] { font: 400 16px var(--font-sans); letter-spacing: normal; }
+.converter-card .status-box { overflow-wrap: anywhere; }
+.converter-card .quality-button:focus-visible { outline-offset: 1px; }
+@media (max-width: 760px) {
+  .analyzer-panel .table-wrap:has(.empty-row) table { min-width: 0; }
+  .analyzer-panel .table-wrap:has(.empty-row) thead { display: none; }
+  .analyzer-panel .empty-row td { padding-block: 28px; }
+  .link-analyze-row input { font-size: 16px; }
 }

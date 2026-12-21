@@ -36,6 +36,7 @@ const KNOWN_HREFS = new Set(LINKS.map((link) => link.href));
 export function ToolPageNav() {
   const { t } = useI18n();
   const pathname = usePathname();
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -58,7 +59,10 @@ export function ToolPageNav() {
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenuOpen(false);
+      if (event.key === "Escape") {
+        setMenuOpen(false);
+        toggleRef.current?.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -107,6 +111,7 @@ export function ToolPageNav() {
           </span>
 
           <button
+            ref={toggleRef}
             className="menu-toggle"
             type="button"
             aria-label="Menu"

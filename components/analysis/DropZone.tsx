@@ -12,6 +12,8 @@ export function DropZone({ onFiles }: { onFiles: (files: File[]) => void }) {
       <input
         {...inputProps}
         id="fileInput"
+        tabIndex={-1}
+        aria-hidden="true"
         accept="audio/*,.mp3,.wav,.m4a,.ogg,.flac"
         multiple
         aria-label={t("common.browseFiles")}
